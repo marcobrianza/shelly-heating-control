@@ -40,9 +40,11 @@ The [Shelly BLU H&T Display ZB beacon specification](https://shelly-api-docs.she
 
 The Wi-Fi rows are a comparison only. See Shelly’s [H&T Gen3 reporting schedule](https://www.shelly.com/products/shelly-h-t-gen3-matte-black) and [temperature threshold settings](https://www.shelly.com/blogs/documentation/shelly-h-t-gen3-web-interface-guide). On battery, a 0.2 °C change can refresh the display while the minimum temperature trigger for a network report is 0.5 °C.
 
+For a Wi-Fi design that needs regular updates even for changes smaller than 0.5 °C, keep the Gen3 connected to USB power. A change from 20.0 °C to 19.8 °C can appear in the next scheduled report if it persists. USB requires a power cable at each sensor. Battery operation can also report small changes when another trigger fires or the two-hour report is due.
+
 **Example.** With a 20.0 °C target and ±0.2 °C hysteresis, a fall from the last reported 20.0 °C to 19.8 °C reaches the heating threshold. That change alone would not trigger a battery-powered H&T Gen3 report. The next received BLE reading at 19.8 °C lets the controller start its 10-minute confirmation timer. About ten broadcasts are expected during that delay. The script measures elapsed time and does not count packets.
 
-Regular broadcasts also help distinguish a stable room from a silent sensor. **Last local reading** shows time since reception. Missed broadcasts can make it exceed a minute. Check reception with the cabinet closed and allow for missed packets when choosing the sensor timeout.
+Regular broadcasts also help distinguish a stable room from a silent sensor. **Last local reading** shows time since reception. In one check on the installed Pro 3, consecutive recorded readings were 120 seconds apart in one zone and 121 seconds apart in the other. This single observation illustrates why a 60-second broadcast interval cannot guarantee a fresh reading every minute. Check reception with the cabinet closed and allow for missed packets when choosing the sensor timeout.
 
 ## What the fallback can and cannot do
 
