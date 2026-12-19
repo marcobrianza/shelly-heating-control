@@ -1,0 +1,199 @@
+# Shelly Heating Control
+
+Control two heating zones from a Shelly with two BLE thermometers. Each zone has its own temperature target and timed overrides. A built-in web panel handles setup and control. The thermostat keeps running when the browser closes or Wi-Fi drops.
+
+**Hardware tested** · Shelly Pro 3 running firmware 2.2.2-beta1. The installed version was tested with two real BLE sensors. This distribution starts with blank sensor addresses. Other models, including Pro 2, are unverified. They need two switch outputs, BLE scanning, native BTHome decoding, Script.storage and HTTPServer.
+
+## Quick start
+
+1. Read [Installation and maintenance](#installation-and-maintenance) first. **Starting the script can switch O1 and O2 off immediately.** Test with loads isolated.
+2. Open [HeatingControl.js](HeatingControl.js), copy the complete file into one Shelly script slot, save and run it. The panel is embedded.
+3. For an example device at `192.168.1.50` and script slot `1`, open `http://192.168.1.50/script/1/heat`. Substitute your own LAN address and slot ID.
+4. In Settings, save each sensor MAC separately. Wait for a fresh local temperature on both cards. Set the two targets, verify relay behavior and enable Run on startup.
+
+[Daily controls](#everyday-use) · [Manual operation](#stopping-the-script-and-using-manual-control) · [Fallback behavior](#automatic-operation) · [External relays](#how-the-circulators-and-heat-demand-work) · [HTTP API](#local-http-api) · [Tests](#tests)
+
+## Everyday use
+
+The blue button with a check mark shows the mode confirmed by the controller. Pump on/off reports the output independently. Auto can have either relay state. Relay 0 is software switch:0 on physical output O1. Relay 1 is switch:1 on O2. The O stands for output. A blue Save button indicates a pending edit only.
+
+Open **http://DEVICE-IP/script/ID/heat** without a trailing slash. ID is the numeric script slot. Reload any page left open during an update.
+
+| Panel | HTTP zone | Relay | Source | Default target |
+|---|---|---|---|---|
+| Zone 1 | 0 | O1 / switch:0 | BLE MAC 1 | 18.0 °C |
+| Zone 2 | 1 | O2 / switch:1 | BLE MAC 2 | 20.0 °C |
+
+1. To change a target, edit its value and press **Save** just to its right. Each button is grey and disabled when the value matches the device. It turns blue when the value changes. Restoring the original value turns it grey again.
+2. To replace a thermometer, expand **Settings**, edit **BLE MAC 1** or **BLE MAC 2** and press the adjacent **Save**. Use two different addresses. Check the Local sensor indicator and recent reading for that zone. Each delay, timeout and hysteresis value also has its own button.
+3. Only the selected field is saved. Other blue buttons indicate pending drafts. Pressing Enter in an input, moving focus or closing Settings does not save. Reload to discard drafts. The panel sends a complete configuration based on the latest snapshot with only the selected field changed. In a conflict check the latest values before retrying.
+4. In Settings each name is beside its BLE address. Defaults are Zone 1 and Zone 2. Type up to 24 characters and press the Save next to the name. The name is stored on the device for every browser. Clear the name and save to restore the default. Changing a label never changes relay or sensor assignments.
+5. To override one zone, select **Override duration** below the two Force buttons first. Press **Force ON** or **Force OFF**. The command applies immediately, even during setup or sensor loss. Changing the duration alone does not change an active override. Press the command again to restart it. **Auto** cancels the override. Neither command changes the target. Manual commands from the API have the same effect as panel commands. The latest accepted command wins for that zone.
+6. The panel polls every two seconds. Pump on/off reports the relay output. Neither motor rotation nor water flow is measured. An OFFLINE warning means displayed values are stale. A browser disconnect does not cancel an override.
+
+## Stopping the script and using manual control
+
+- Closing the panel has no effect on heating. The Shelly runs the program locally.
+- In the native Shelly web interface, Scripts → Stop ends thermostat decisions, sensor updates, emergency cycling and override countdowns. The custom panel and its HTTP commands become unavailable. Stop does not send an OFF command. An output that is ON can remain ON indefinitely, even past the original override deadline.
+- For manual operation open the device IP without the script path, go to Home, check both output indicators and set each output explicitly. Relay 0 is O1 and Relay 1 is O2. Other inputs, timers, schedules or automations may still change the outputs. Stopping a script is not electrical isolation.
+- Run on startup is independent of the current running state. If enabled, the script can start again after a device reboot. For extended manual operation stop the script and disable Run on startup. Re-enable that option and press Run to restore automatic control. At power-up the device also applies each output's own startup settings.
+- Starting the script clears overrides, starts both zones in Auto and resets the delay timers. Without fresh readings this controller can command both outputs OFF before sensor data returns. If one sensor responds first the other confirmed zone can initially use backup. Check the panel after startup.
+
+## Automatic operation
+
+With the default ±0.2 °C band and 10 minute delay, Zone 1 turns on at or below 17.8 °C and off at or above 18.2 °C. Zone 2 uses 19.8 °C and 20.2 °C. The condition must hold for the entire delay. The last valid reading is held until updated or stale. Re-entering the band resets the timer. Inside the band the relay keeps its current state, including after an override. A source change or return to Auto restarts the threshold check. This delay is not a separate minimum runtime.
+
+| State | Behavior in Auto |
+|---|---|
+| Setup / unconfirmed | Output off until the configured MAC has provided its first valid temperature. A typo cannot by itself start the emergency cycle for a new address. |
+| Local sensor | The zone uses its own sensor. Last local reading is the elapsed time since the last valid temperature in this script session. |
+| Backup | A previously confirmed zone uses the other fresh sensor with its own target. This may happen immediately after a restart. |
+| Waiting | If neither sensor is fresh after a restart, confirmed zones wait with outputs off during the initial timeout. |
+| Emergency | After both sensors go stale, confirmed zones cycle ON for 60 minutes and OFF for 60 minutes, starting ON. Overrides take priority. The emergency clock continues during an override. |
+
+A fresh local reading restores local control. The BLE timeout defaults to 15 minutes. Choose a value longer than typical packet gaps. Adjust run and off times for the installation. These choices do not provide frost, overtemperature or flow protection.
+
+## How the circulators and heat demand work
+
+### Existing installation
+
+The Shelly was added to an existing relay panel. The original wiring already handled the heat pump's heating request, so the controller uses only two outputs.
+
+| Shelly output | What it controls |
+|---|---|
+| O1 (Relay 0) | External relay coil for the Zone 1 circulator |
+| O2 (Relay 1) | External relay coil for the Zone 2 circulator |
+| O3 (Relay 2) | Unused by this script |
+
+When a zone calls for heat, its Shelly output energizes an external relay coil. The external relay contacts switch power to the circulator. A second coil wired in parallel with the zone relay coil operates the heat-demand circuit. The existing wiring keeps the request active while either zone calls for heat. If both zones are active and one stops, the other keeps the request active.
+
+**Pump on** and the API field `output: true` indicate that the Shelly output is on. The controller has no feedback from the external contacts, circulator motor, water flow or heat pump compressor. The heat pump decides when to run in response to the request.
+
+### Alternative design with a third output
+
+In a different installation, O1 and O2 could control the two circulators and O3 could close a compatible heat-demand input on the heat pump. A modified controller would combine the two zone output states using logical OR.
+
+| O1 | O2 | Heat demand | Proposed O3 contact |
+|---|---|---|---|
+| Off | Off | No | Open |
+| On | Off | Yes | Closed |
+| Off | On | Yes | Closed |
+| On | On | Yes | Closed |
+
+**This alternative is not implemented.** The current script never commands O3. It has no setting to enable this feature. A three-output version would need to account for manual changes, overrides, startup and script shutdown. The table describes control logic only. The installer must verify the heat pump's input requirements and any flow or timing interlocks.
+
+## Installation and maintenance
+
+Install only one script. An existing valid settings record in the same slot takes precedence over source defaults.
+
+1. Isolate loads during commissioning. Starting the controller can switch O1 and O2 off immediately. It never commands O3. Check wiring, load ratings, hardware protections, input bindings, schedules and auto timers with the installer. Remove conflicting control logic. This design assumes ON requests circulation and external relays handle heat demand.
+2. In Scripts, paste the complete JS into a single slot, save and run. The web page is embedded. The device serves it in small parts. No separate web hosting, BLE pairing, MQTT broker or Internet connection is required. Use unencrypted BTHome v2 temperature advertisements with service FCD2 and object 0x02 or 0x45. Wi-Fi-only thermometers are unsupported.
+3. Open the panel, configure the addresses if needed and verify both readings. With loads isolated, test the corresponding relay indicator for each override and return to Auto. Verify loss and recovery, restore intended settings, then enable Run on startup. A script stop or crash does not guarantee that energized relays turn off.
+4. Save a copy of the configuration before maintenance. Update code in the same slot. Stopping resets timers and overrides. Script.storage holds heating1 (settings JSON), seen0 and seen1 (confirmed MACs). Removing the slot or factory resetting the device clears these records. Fresh temperatures are required after restart.
+
+## Local HTTP API
+
+Use a trusted LAN or an authorized VPN with routing to the device. Do not expose the HTTP control endpoint directly to the Internet. Device authentication applies when enabled. The custom header is not a password. The panel provides control as well as status. A QR code for the panel does not grant network access or provide read-only permissions.
+
+| Method | Path | Result |
+|---|---|---|
+| GET | /script/ID/heat | English control panel. The p query parameter is reserved for internal page loading. |
+| GET | /script/ID/status | Current JSON snapshot with settings, both zones and BLE state. |
+| POST | /script/ID/control | Change an override or full configuration. Returns a JSON snapshot on success. |
+
+### Terminal examples
+
+Use macOS Terminal or a POSIX shell. Replace the example IP and script ID, then set BASE once. If authentication is enabled add `--digest -u admin` to curl commands and enter the password when prompted. Read-only example first.
+
+```sh
+BASE='http://192.168.1.50/script/1'
+curl -fsS "$BASE/status" | python3 -m json.tool
+```
+
+Define the helper below. It does not send anything until called.
+
+```sh
+heating_command() {
+  curl -sS --fail-with-body -H 'Content-Type: application/json' \
+    -H 'X-Heating: 1' --data "$1" "$BASE/control"
+}
+```
+
+Run only the command you intend. These commands operate real outputs.
+
+**Zone 1 on for two hours**
+
+```sh
+heating_command '{"zone":0,"mode":"on","duration":7200}'
+```
+
+**Zone 1 off for 30 minutes**
+
+```sh
+heating_command '{"zone":0,"mode":"off","duration":1800}'
+```
+
+**Return Zone 1 to Auto**
+
+```sh
+heating_command '{"zone":0,"mode":"auto"}'
+```
+
+**Zone 2 off for one hour**
+
+```sh
+heating_command '{"zone":1,"mode":"off","duration":3600}'
+```
+
+**Return Zone 2 to Auto**
+
+```sh
+heating_command '{"zone":1,"mode":"auto"}'
+```
+
+Duration is an integer from 1 to 86400 seconds, required for on/off. A successful response means the command was accepted. Relay switching is asynchronous. Check GET status again after two seconds before assuming success. Avoid blind retries, which restart the override.
+
+### Reading JSON
+
+| Field | Meaning |
+|---|---|
+| ready, fault, ble | Valid configuration loaded, storage warning, scanner running. Scanner activity alone does not confirm a temperature. |
+| rev | Revision for this script run. Fetch a fresh revision after restart. |
+| cfg.names | Two local display names. Keep these when editing a full configuration. |
+| cfg.mac, cfg.target | Two MAC addresses and targets in tenths of °C, e.g. [180,200]. |
+| cfg.band, cfg.delay | Symmetric offset in tenths of °C and delay in minutes. |
+| cfg.timeout, cfg.run, cfg.rest | Sensor timeout, emergency ON and OFF times in minutes. |
+| zones[i].temp, age | Last local reading in hundredths of °C and age in seconds. Null means no reading yet. A stale local reading can remain in the snapshot. |
+| source | 0 or 1 identifies the thermometer used. Read zones[source].temp / 100 only when source is 0 or 1. Negative values mean unconfirmed (-4), setup (-3), waiting (-2) or emergency (-1). |
+| mode, action, left, total | auto/on/off, current action and remaining/total countdown seconds. For a manual command left is the override time remaining. |
+| output, want, busy, error | Last reported relay state, requested state, command pending and relay error. |
+| rx, since, phase, until, next | Internal uptime counters in seconds, not calendar timestamps. Prefer age and left. Old duration and until may remain in Auto. |
+
+For example, if Zone 2 reports source 0, Zone 2 is using Zone 1. A temp of 1670 in zones[0] means 16.70 °C. A null temp in zones[1] is consistent with that backup state.
+
+### Updating persistent settings
+
+Prefer the panel for routine changes. For external configuration, GET status, copy its complete cfg and rev, change only intended values and POST the object containing those two fields. Never send a partial cfg. The example below requires jq and prepares a Zone 1 target of 18.5 °C while preserving all other values. Review the payload before sending.
+
+```sh
+payload=$(curl -fsS "$BASE/status" | jq -ce '{rev,cfg} | .cfg.target[0]=185')
+printf '%s\n' "$payload"
+```
+
+To apply the reviewed change, run `heating_command "$payload"`. Targets accept 50–300, band 1–20, delay 0–60, timeout 1–120 and run/rest 1–240, all integers. Use lowercase colon-separated MACs in API requests.
+
+| HTTP status | What to check |
+|---|---|
+| 400 | Invalid JSON, unsupported values, missing fields or storage exception. |
+| 401 / 403 | Device credentials, POST method and X-Heating header. |
+| 404 | Check slot ID, script running state and path. |
+| 409 | Another client saved settings. Fetch again before editing. |
+| 500 | Storage verification failed. Check device status and saved values. |
+
+## Tests
+
+Run `node test.cjs` with Node.js 22 or later. No npm dependencies are required. The tests execute the controller against simulated BLE data, a clock, stored settings and relay outputs. They also check the panel bindings, independent edits and all six zone/mode combinations. They do not verify physical wiring, BLE range or firmware memory limits.
+
+## Sharing and troubleshooting
+
+When reporting an issue, include the Shelly model, firmware, the action you took and what appeared on the panel. Remove MAC addresses, local addresses and room names from status snapshots before posting. No credentials or external services are required by the script.
