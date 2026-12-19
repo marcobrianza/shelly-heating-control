@@ -10,9 +10,17 @@ When the network is available, the built-in web panel and [HTTP API](#local-http
 
 ## Which thermometers work?
 
-The reference setup uses two [Shelly BLU H&T ZB](https://shelly-api-docs.shelly.cloud/docs-ble/Devices/BLU_ZB/ht_ZB/) temperature and humidity sensors, one per zone. This model supports Bluetooth and Zigbee. The script reads temperature directly from its **BTHome broadcasts over Bluetooth**. It needs no Zigbee coordinator. Enter each sensor's Bluetooth MAC address in Settings.
+**Bluetooth Low Energy (BLE) only. This controller does not support Zigbee.** The Shelly listens directly for BTHome temperature broadcasts. The letters “ZB” are part of some product names. The script uses only the Bluetooth radio on those models.
 
-For other thermometers, check the broadcast format before buying. The current script expects **unencrypted BTHome v2** service data (UUID `FCD2`) with a temperature object (`0x45` or `0x02`) and a stable BLE address. The [Bluetooth-only Shelly BLU H&T](https://shelly-api-docs.shelly.cloud/docs-ble/Devices/BLU/ht/) also advertises temperature in this format. Zigbee-only, Wi-Fi-only and proprietary BLE readings cannot be used directly.
+| Thermometer | Display | Test status |
+|---|---|---|
+| [Shelly BLU H&T Display ZB](https://www.shelly.com/products/shelly-blu-h-t-display-zb) | E-paper | **Tested over BLE** with two units, one per zone |
+| [Shelly BLU H&T](https://www.shelly.com/products/shelly-blu-h-t-ivory) | None | Untested. May work over BLE |
+| [Shelly BLU H&T ZB](https://www.shelly.com/products/shelly-blu-h-t-zb) | None | Untested. May work over BLE |
+
+In **Settings**, enter each thermometer’s **Bluetooth MAC address**. The script expects a stable BLE address and unencrypted BTHome v2 service data (UUID `FCD2`) with a temperature object (`0x45` or `0x02`). Check for a fresh local reading in each zone before relying on an untested model.
+
+[Official Shelly website](https://www.shelly.com/) · [Shelly technical documentation](https://shelly-api-docs.shelly.cloud/)
 
 **Both thermometers must be within direct BLE range of the Shelly.** This works well when the sensors are nearby because there is no gateway to maintain. Extending the LAN or adding a Wi-Fi access point does not extend Bluetooth coverage. Before relying on the system, put both sensors in their intended locations, close the electrical cabinet and check that each zone repeatedly shows a fresh local reading. If reception is unreliable, reconsider placement or use a system that supports networked sensors.
 
@@ -28,7 +36,7 @@ Each zone resumes using its own sensor when fresh readings return. This provides
 > [!WARNING]
 > This custom software is provided as is, without warranty. It does not guarantee uninterrupted heating, a safe room temperature or any limit on energy use or cost. A failed sensor, a stuck relay or an unsuitable fallback schedule can leave heating on for extended periods or allow a room to freeze. Keep independent equipment protections in place, test failure scenarios and monitor actual energy use before leaving the installation unattended.
 
-**Hardware tested** · Shelly Pro 3 running firmware 2.2.2-beta1. The installed version was tested with two real BLE sensors. This distribution starts with blank sensor addresses. Other models, including Pro 2, are unverified. They need two switch outputs, BLE scanning, native BTHome decoding, Script.storage and HTTPServer.
+**Hardware tested** · Shelly Pro 3 running firmware 2.2.2-beta1. The installed version used two Shelly BLU H&T Display ZB thermometers over BLE. This distribution starts with blank sensor addresses. Other models, including Pro 2, are unverified. They need two switch outputs, BLE scanning, native BTHome decoding, Script.storage and HTTPServer.
 
 ## Quick start
 
