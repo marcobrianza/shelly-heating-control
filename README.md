@@ -46,6 +46,10 @@ For a Wi-Fi design that needs regular updates even for changes smaller than 0.5 
 
 Regular broadcasts also help distinguish a stable room from a silent sensor. **Last local reading** shows time since reception. In one check on the installed Pro 3, consecutive recorded readings were 120 seconds apart in one zone and 121 seconds apart in the other. This single observation illustrates why a 60-second broadcast interval cannot guarantee a fresh reading every minute. Check reception with the cabinet closed and allow for missed packets when choosing the sensor timeout.
 
+**Why a 15-minute timeout?** At one broadcast per minute, each thermometer has roughly 15 chances to be heard before its reading expires. A single missed packet usually just delays the next update. Each valid temperature refreshes that sensor’s timer. The script checks elapsed time since the last valid temperature, so it never needs to count lost packets. Interference or poor placement can affect several transmissions in a row or both sensors together.
+
+In Auto, once both sensors have been confirmed, losing one for 15 minutes puts its zone in **Backup** using the other fresh thermometer and its own target. **Emergency** cycling starts only when neither thermometer has provided a valid temperature in the last 15 minutes. A valid reading restores temperature control. The timeout is configurable.
+
 ## What the fallback can and cannot do
 
 In Auto, once both sensors have reported valid temperatures, the controller can handle missing readings in two ways.
