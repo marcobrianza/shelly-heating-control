@@ -1,6 +1,32 @@
 # Shelly Heating Control
 
-Control two heating zones from a Shelly with two BLE thermometers. Each zone has its own temperature target and timed overrides. A built-in web panel handles setup and control. The thermostat keeps running when the browser closes or Wi-Fi drops.
+Control two heating zones with one Shelly and two Bluetooth Low Energy (BLE) thermometers. Each zone has its own target temperature and timed overrides.
+
+## Why heating control runs locally
+
+**The heating should keep working if the router goes down.** The Shelly receives temperature broadcasts directly, stores settings locally and controls both relays. Once configured, it runs without Wi-Fi, Ethernet, Internet access, a cloud service or a home automation server.
+
+When the network is available, the built-in web panel and [HTTP API](#local-http-api) let you monitor temperatures, change settings and integrate the controller with other systems. For remote access, connect to the LAN through a VPN. If the network goes down, you lose remote access while local regulation continues.
+
+## Which thermometers work?
+
+The reference setup uses two [Shelly BLU H&T ZB](https://shelly-api-docs.shelly.cloud/docs-ble/Devices/BLU_ZB/ht_ZB/) temperature and humidity sensors, one per zone. This model supports Bluetooth and Zigbee. The script reads temperature directly from its **BTHome broadcasts over Bluetooth**. It needs no Zigbee coordinator. Enter each sensor's Bluetooth MAC address in Settings.
+
+For other thermometers, check the broadcast format before buying. The current script expects **unencrypted BTHome v2** service data (UUID `FCD2`) with a temperature object (`0x45` or `0x02`) and a stable BLE address. The [Bluetooth-only Shelly BLU H&T](https://shelly-api-docs.shelly.cloud/docs-ble/Devices/BLU/ht/) also advertises temperature in this format. Zigbee-only, Wi-Fi-only and proprietary BLE readings cannot be used directly.
+
+**Both thermometers must be within direct BLE range of the Shelly.** This works well when the sensors are nearby because there is no gateway to maintain. Extending the LAN or adding a Wi-Fi access point does not extend Bluetooth coverage. Before relying on the system, put both sensors in their intended locations, close the electrical cabinet and check that each zone repeatedly shows a fresh local reading. If reception is unreliable, reconsider placement or use a system that supports networked sensors.
+
+## What the fallback can and cannot do
+
+In Auto, once both sensors have reported valid temperatures, the controller can handle missing readings in two ways.
+
+- **One sensor times out.** Both zones use the remaining thermometer with their own targets. A colder room can keep a warmer room heating longer than necessary.
+- **Both sensors time out.** The default emergency cycle requests heat for 60 minutes, then pauses for 60 minutes. This repeats without temperature feedback until a reading returns. The timings are configurable.
+
+Each zone resumes using its own sensor when fresh readings return. This provides limited sensor redundancy. Both zones still depend on the same Shelly, BLE receiver, running script and power supply. See [Automatic operation](#automatic-operation) for startup behavior and override priority.
+
+> [!WARNING]
+> This custom software is provided as is, without warranty. It does not guarantee uninterrupted heating, a safe room temperature or any limit on energy use or cost. A failed sensor, a stuck relay or an unsuitable fallback schedule can leave heating on for extended periods or allow a room to freeze. Keep independent equipment protections in place, test failure scenarios and monitor actual energy use before leaving the installation unattended.
 
 **Hardware tested** · Shelly Pro 3 running firmware 2.2.2-beta1. The installed version was tested with two real BLE sensors. This distribution starts with blank sensor addresses. Other models, including Pro 2, are unverified. They need two switch outputs, BLE scanning, native BTHome decoding, Script.storage and HTTPServer.
 
