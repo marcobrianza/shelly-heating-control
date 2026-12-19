@@ -6,7 +6,7 @@ Script:{id:4,storage:{getItem:k=>memory[k]??null,setItem:(k,v)=>{writes++;memory
 Shelly:{getUptimeMs:()=>clock*1000,getComponentStatus:k=>({output:relays[+k.slice(-1)]}),call:(method,p,cb,i)=>{assert.equal(method,'Switch.Set');assert(p.id===0||p.id===1);relays[p.id]=p.on;cb({},0,'',i)}},
 HTTPServer:{registerEndpoint:(k,f)=>api[k]=f},Timer:{set:(ms,r,f)=>timer=f},print:()=>{},
 BLE:{Scanner:{SCAN_RESULT:2,subscribe:f=>scan=f,isRunning:()=>true}},
-BTHome:{parseData:d=>[{objID:69,val:Number(d.slice(1))}]}
+BTHome:{parseData:d=>d==='@bat'?[{objID:1,val:10}]:[{objID:1,val:89},{objID:69,val:Number(d.slice(1))},{objID:46,val:58}]}
 })}
 function full(){let h="";for(let i=0;i<7;i++){let r={send(){}};api.heat({query:"p="+i},r);h+=r.body}return h}
 function req(k='status',x={},code=200,headers=[['X-Heating','1']]){
@@ -51,4 +51,11 @@ for(let i=0;i<2;i++)for(let mode of ['auto','on','off']){
  assert.equal(context.widgets[i].b['aria-pressed'],undefined)
 }
 console.log('All six mode displays PASS')
+});
+
+setImmediate(()=>{
+ read(0,20);let a=step(1)[0];assert.equal(a.humidity,58);assert.equal(a.battery,89);
+ scan(2,{addr:mac[0],service_data:{fcd2:'@bat'}});
+ a=step(10)[0];assert.equal(a.battery,10);assert.equal(a.age,11);
+ a=step(890)[0];assert.equal(a.humidity,null);assert.equal(a.battery,null);console.log('Telemetry PASS')
 });

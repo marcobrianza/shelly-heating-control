@@ -2,6 +2,10 @@
 
 Control two heating zones with one Shelly and two Bluetooth Low Energy (BLE) thermometers. Each zone has its own target temperature and timed overrides.
 
+![Two zones showing temperature, humidity, battery level and timed controls](panel.jpg)
+
+*Example readings. Living room is waiting for the temperature delay in Auto. Bedroom is running a timed Force ON.*
+
 ## Why heating control runs locally
 
 **The heating should keep working if the router goes down.** The Shelly receives temperature broadcasts directly, stores settings locally and controls both relays. Once configured, it runs without Wi-Fi, Ethernet, Internet access, a cloud service or a home automation server.
@@ -36,7 +40,7 @@ Each zone resumes using its own sensor when fresh readings return. This provides
 > [!WARNING]
 > This custom software is provided as is, without warranty. It does not guarantee uninterrupted heating, a safe room temperature or any limit on energy use or cost. A failed sensor, a stuck relay or an unsuitable fallback schedule can leave heating on for extended periods or allow a room to freeze. Keep independent equipment protections in place, test failure scenarios and monitor actual energy use before leaving the installation unattended.
 
-**Hardware tested** · Shelly Pro 3 running firmware 2.2.2-beta1. The installed version used two Shelly BLU H&T Display ZB thermometers over BLE. This distribution starts with blank sensor addresses. Other models, including Pro 2, are unverified. They need two switch outputs, BLE scanning, native BTHome decoding, Script.storage and HTTPServer.
+**Hardware tested** · [Shelly Pro 3](https://www.shelly.com/it/products/shelly-pro-3) running firmware 2.2.2-beta1. The installed version used two Shelly BLU H&T Display ZB thermometers over BLE. This distribution starts with blank sensor addresses. Other models, including Pro 2, are unverified. They need two switch outputs, BLE scanning, native BTHome decoding, Script.storage and HTTPServer.
 
 ## Quick start
 
@@ -48,6 +52,16 @@ Each zone resumes using its own sensor when fresh readings return. This provides
 [Daily controls](#everyday-use) · [Manual operation](#stopping-the-script-and-using-manual-control) · [Fallback behavior](#automatic-operation) · [External relays](#how-the-circulators-and-heat-demand-work) · [HTTP API](#local-http-api) · [Tests](#tests)
 
 ## Everyday use
+
+| Mode | What happens when you select it |
+|---|---|
+| Auto | Cancels any override and resumes temperature control. |
+| Force ON | Requests an immediate ON until the selected duration expires. |
+| Force OFF | Requests an immediate OFF for the selected duration. |
+
+Choose **Override duration** before clicking a force button. Mode changes need no **Save**. Both overrides return to Auto without changing the target. Saving a target leaves the current mode in place.
+
+**Humidity** and **Battery** show percentages from the thermometer assigned to that zone. Each value expires independently after the sensor timeout. A dash means missing or expired data. A battery below 15% appears in red. Even when the other zone supplies a backup temperature, these two readings stay local. Neither affects heating.
 
 The blue button with a check mark shows the mode confirmed by the controller. Pump on/off reports the output independently. Auto can have either relay state. Relay 0 is software switch:0 on physical output O1. Relay 1 is switch:1 on O2. The O stands for output. A blue Save button indicates a pending edit only.
 
@@ -102,6 +116,10 @@ The Shelly was added to an existing relay panel. The original wiring already han
 When a zone calls for heat, its Shelly output energizes an external relay coil. The external relay contacts switch power to the circulator. A second coil wired in parallel with the zone relay coil operates the heat-demand circuit. The existing wiring keeps the request active while either zone calls for heat. If both zones are active and one stops, the other keeps the request active.
 
 **Pump on** and the API field `output: true` indicate that the Shelly output is on. The controller has no feedback from the external contacts, circulator motor, water flow or heat pump compressor. The heat pump decides when to run in response to the request.
+
+### Two possible uses for O3
+
+This installation leaves heat demand to the external relays. To add a third independent zone, extend the script with a third thermometer, target, timers and controls for O3. Alternatively, keep two zones and dedicate O3 to heat demand as shown below. Both designs require code and wiring changes. The current script never commands O3.
 
 ### Alternative design with a third output
 
@@ -198,6 +216,7 @@ Duration is an integer from 1 to 86400 seconds, required for on/off. A successfu
 | cfg.band, cfg.delay | Symmetric offset in tenths of °C and delay in minutes. |
 | cfg.timeout, cfg.run, cfg.rest | Sensor timeout, emergency ON and OFF times in minutes. |
 | zones[i].temp, age | Last local reading in hundredths of °C and age in seconds. Null means no reading yet. A stale local reading can remain in the snapshot. |
+| zones[i].humidity, zones[i].battery | Relative humidity and remaining battery in percent (0–100), or null when unavailable. Zero is a valid reading. |
 | source | 0 or 1 identifies the thermometer used. Read zones[source].temp / 100 only when source is 0 or 1. Negative values mean unconfirmed (-4), setup (-3), waiting (-2) or emergency (-1). |
 | mode, action, left, total | auto/on/off, current action and remaining/total countdown seconds. For a manual command left is the override time remaining. |
 | output, want, busy, error | Last reported relay state, requested state, command pending and relay error. |
