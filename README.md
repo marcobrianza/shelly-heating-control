@@ -28,6 +28,22 @@ In **Settings**, enter each thermometer’s **Bluetooth MAC address**. The scrip
 
 **Both thermometers must be within direct BLE range of the Shelly.** This works well when the sensors are nearby because there is no gateway to maintain. Extending the LAN or adding a Wi-Fi access point does not extend Bluetooth coverage. Before relying on the system, put both sensors in their intended locations, close the electrical cabinet and check that each zone repeatedly shows a fresh local reading. If reception is unreliable, reconsider placement or use a system that supports networked sensors.
 
+## Why the reporting interval matters
+
+The [Shelly BLU H&T Display ZB beacon specification](https://shelly-api-docs.shelly.cloud/docs-ble/Devices/BLU_ZB/ht_display/#beacon) lists a **60-second interval**. Each regular BTHome broadcast carries temperature in 0.1 °C steps, relative humidity and battery level, even when the room temperature stays constant. The 0.1 °C step describes encoding resolution. It does not establish measurement accuracy.
+
+| Sensor and power | When the controller could receive a new reading |
+|---|---|
+| BLU H&T Display ZB on battery | Every minute under good BLE reception, even at a steady temperature. |
+| H&T Gen3 on battery (Wi-Fi) | Normally measures every minute. A temperature change of at least 0.5 °C at the most sensitive setting, or a humidity trigger, can prompt a report. After sending, it sleeps for 5 minutes. With no trigger it reports every 2 hours. |
+| H&T Gen3 on USB (Wi-Fi) | Measures and reports every 5 minutes regardless of change. |
+
+The Wi-Fi rows are a comparison only. See Shelly’s [H&T Gen3 reporting schedule](https://www.shelly.com/products/shelly-h-t-gen3-matte-black) and [temperature threshold settings](https://www.shelly.com/blogs/documentation/shelly-h-t-gen3-web-interface-guide). On battery, a 0.2 °C change can refresh the display while the minimum temperature trigger for a network report is 0.5 °C.
+
+**Example.** With a 20.0 °C target and ±0.2 °C hysteresis, a fall from the last reported 20.0 °C to 19.8 °C reaches the heating threshold. That change alone would not trigger a battery-powered H&T Gen3 report. The next received BLE reading at 19.8 °C lets the controller start its 10-minute confirmation timer. About ten broadcasts are expected during that delay. The script measures elapsed time and does not count packets.
+
+Regular broadcasts also help distinguish a stable room from a silent sensor. **Last local reading** shows time since reception. Missed broadcasts can make it exceed a minute. Check reception with the cabinet closed and allow for missed packets when choosing the sensor timeout.
+
 ## What the fallback can and cannot do
 
 In Auto, once both sensors have reported valid temperatures, the controller can handle missing readings in two ways.
