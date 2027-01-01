@@ -3,7 +3,7 @@ let calls=[],finish,fail=false;let memory={},relays=[false,false,true],clock=0,a
 function start(){
 vm.runInNewContext(fs.readFileSync(__dirname+'/HeatingControl.js','utf8'),{
 Script:{id:4,storage:{getItem:k=>memory[k]??null,setItem:(k,v)=>{writes++;memory[k]=v}}},
-Shelly:{getUptimeMs:()=>clock*1000,getComponentStatus:k=>({output:relays[+k.slice(-1)]}),call:(method,p,cb,i)=>{if(method==='HTTP.GET'){calls.push(p);finish=cb;if(fail)throw Error('offline');return}assert.equal(method,'Switch.Set');assert(p.id===0||p.id===1);relays[p.id]=p.on;cb({},0,'',i)}},
+Shelly:{getUptimeMs:()=>clock*1000,getComponentStatus:k=>k==='sys'?{unixtime:1700000000+clock}:({output:relays[+k.slice(-1)]}),call:(method,p,cb,i)=>{if(method==='HTTP.GET'){calls.push(p);finish=cb;if(fail)throw Error('offline');return}assert.equal(method,'Switch.Set');assert(p.id===0||p.id===1);relays[p.id]=p.on;cb({},0,'',i)}},
 HTTPServer:{registerEndpoint:(k,f)=>api[k]=f},Timer:{set:(ms,r,f)=>timer=f},print:()=>{},
 BLE:{Scanner:{SCAN_RESULT:2,subscribe:f=>scan=f,isRunning:()=>true}},
 BTHome:{parseData:d=>d==='@bat'?[{objID:1,val:10}]:[{objID:1,val:89},{objID:69,val:Number(d.slice(1))},{objID:46,val:58}]}
@@ -24,11 +24,15 @@ let url='http://example.test/secret';
 set(url,0,5,400);set(url,5,0,400);set(url);
 assert.equal(calls[0].url,url);assert.equal(calls[0].timeout,5);
 assert(!JSON.stringify(req()).includes(url));
+assert.equal(req('control',{readWatch:true}).url,url);
+req('control',{readWatch:true},403,[]);
 finish({code:204},0);assert.equal(req().watch[3],204);
 step(299);assert.equal(calls.length,1);step(1);assert.equal(calls.length,2);
 step(305);assert.equal(calls.length,2);assert(relays[0]);finish(null,-1);
+assert.deepEqual(req().beats,[1700000100,204,1700000705,-1]);
 assert.equal(req().watch[3],-1);set(null,2,7);assert.equal(calls.at(-1).url,url);assert.equal(calls.at(-1).timeout,7);
-finish({code:500},0);start();assert.equal(calls.length,4);finish(null,-1);
+finish({code:500},0);assert.deepEqual(req().beats,[1700000100,204,1700000705,500]);
+start();assert.deepEqual(req().beats,[0,0,0,0]);assert.equal(calls.length,4);finish(null,-1);
 fail=true;set('https://example.test/ping');assert.equal(req().watch[3],-1);
 step(300);assert.equal(calls.length,6);set('');start();step(500);assert.equal(calls.length,6);
 assert.equal(full(),fs.readFileSync(__dirname+'/panel.html','utf8'));

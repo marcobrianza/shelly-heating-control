@@ -59,3 +59,20 @@ setImmediate(()=>{
  a=step(10)[0];assert.equal(a.battery,10);assert.equal(a.age,11);
  a=step(890)[0];assert.equal(a.humidity,null);assert.equal(a.battery,null);console.log('Telemetry PASS')
 });
+setImmediate(async()=>{
+ const data=req(), url='http://example.test/beat?id=test';
+ data.watch=[true,5,5,200];data.beats=[1700000123,200,1700000000,503];data.rev=45;
+ elements.details.open=true;
+ context.fetch=async(path,opt)=>{
+   assert.equal(path,'control');assert.equal(JSON.parse(opt.body).readWatch,true);
+   return {ok:true,json:async()=>({url,rev:data.rev})};
+ };
+ context.testRender(data);
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(elements['#wu'].value,url);
+ assert.match(elements['#good'].textContent,/2023.*HTTP 200/);
+ assert.match(elements['#bad'].textContent,/2023.*HTTP 503/);
+ elements['#wu'].value='http://example.test/edit';elements['#wu'].oninput();
+ context.testRender(data);assert.equal(elements['#wu'].value,'http://example.test/edit');
+ console.log('Watchdog settings PASS')
+});
