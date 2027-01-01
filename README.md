@@ -1,10 +1,18 @@
-# Shelly Heating Control v1.2.1
+# Shelly Heating Control v1.3.0
 
 Control two heating zones with one Shelly and two Bluetooth Low Energy (BLE) thermometers. Each zone has its own target temperature and timed overrides.
 
 ![Two zones showing temperature, humidity, battery level and timed controls](panel.jpg)
 
 *Example readings. Living room is waiting for the temperature delay in Auto. Bedroom is running a timed Force ON.*
+
+## New in 1.3.0
+
+In **Auto**, click **Pump OFF** to start a pump now or **Pump ON** to stop it. The zone stays in Auto. For example, you can start heating during the ten-minute countdown. The controller reads the new relay state within five seconds and applies the usual temperature thresholds and delays. Use **Force ON** or **Force OFF** to hold a state for a fixed time.
+
+The button needs a valid local or backup reading and is disabled during an override. The browser sends a single native `Switch.Set` request for the selected relay and refreshes the panel after the controller has sampled the output. If a command is unconfirmed, check the actual output before trying again.
+
+**Known issue.** A Pro 3 running firmware 2.2.2 stopped the previous script with `out_of_memory`. This release adds the pump controls. The cause of the crash remains under investigation. Monitor script status independently.
 
 ## Why heating control runs locally
 
@@ -85,7 +93,7 @@ Choose **Override duration** before clicking a force button. Mode changes need n
 
 **Humidity** and **Battery** show percentages from the thermometer assigned to that zone. Each value expires independently after the sensor timeout. A dash means missing or expired data. A battery below 15% appears in red. Even when the other zone supplies a backup temperature, these two readings stay local. Neither affects heating.
 
-The blue button with a check mark shows the mode confirmed by the controller. Pump on/off reports the output independently. Auto can have either relay state. Relay 0 is software switch:0 on physical output O1. Relay 1 is switch:1 on O2. The O stands for output. A blue Save button indicates a pending edit only.
+The blue button with a check mark shows the mode confirmed by the controller. **Pump ON** and **Pump OFF** show the current relay state. Auto can have either relay state. Relay 0 is software switch:0 on physical output O1. Relay 1 is switch:1 on O2. The O stands for output. A blue Save button indicates a pending edit only.
 
 Open **http://DEVICE-IP/script/ID/heat** without a trailing slash. ID is the numeric script slot. Reload any page left open during an update.
 
@@ -277,4 +285,4 @@ When reporting an issue, include the Shelly model, firmware, the action you took
 
 Open Settings and scroll to Watchdog. Enter a complete HTTP or HTTPS URL. Save sends a first GET when configured and ready, then every 5 minutes by default. Request timeout is in seconds (default 5). Configure missed-ping alerts separately on the receiving service, for example after 15 minutes. Prefer a tiny 204 response. Avoid redirects and large bodies. Plain HTTP exposes the URL in transit. Use a dedicated heartbeat URL without account credentials. Opening Settings shows the saved URL. Anyone with panel access can read it. The regular status response omits it. Last success (HTTP 2xx) and last failure are tracked separately in RAM, with the browser’s local date and time or device uptime if the clock is unavailable. Restarting the script or changing the URL clears both entries. Clear it and save to disable. The watchdog reports loop activity, not pump rotation or sensor health.
 
-The dashboard is gzip-compressed at build time and decoded in the browser using DecompressionStream. Edit controller.txt and panel.html, then run node build.cjs, node test.cjs, node soak.cjs and node watchdog.cjs.
+The dashboard is gzip-compressed at build time and decoded in the browser using DecompressionStream. Edit controller.txt and panel.html, then run node build.cjs, node test.cjs, node soak.cjs, node watchdog.cjs and node pump.cjs.

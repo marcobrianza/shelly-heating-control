@@ -1,4 +1,4 @@
-// Shelly Heating Control v1.2.1
+// Shelly Heating Control v1.3.0
 let C={names:["Zone 1","Zone 2"],mac:["",""],target:[180,200],band:2,delay:10,timeout:15,run:60,rest:60};let ready=false,fault="",rev=0,
 retry=0;function sec(){return Math.floor(Shelly.getUptimeMs()/1e3)}function rng(e,t,n){
 return typeof e==="number"&&e>=t&&e<=n&&e===Math.floor(e)}function mac(n){if(
@@ -89,4 +89,4 @@ HTTPServer.registerEndpoint("control",change);
 BLE.Scanner.subscribe(receive);
 Timer.set(1000,true,tick);
 tick();
-print("Heating v1.2.1: /script/"+Script.id+"/heat");
+print("Heating v1.3.0: /script/"+Script.id+"/heat");
