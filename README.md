@@ -1,4 +1,4 @@
-# Shelly Heating Control
+# Shelly Heating Control v1.1
 
 Control two heating zones with one Shelly and two Bluetooth Low Energy (BLE) thermometers. Each zone has its own target temperature and timed overrides.
 
@@ -99,7 +99,7 @@ Open **http://DEVICE-IP/script/ID/heat** without a trailing slash. ID is the num
 3. Only the selected field is saved. Other blue buttons indicate pending drafts. Pressing Enter in an input, moving focus or closing Settings does not save. Reload to discard drafts. The panel sends a complete configuration based on the latest snapshot with only the selected field changed. In a conflict check the latest values before retrying.
 4. In Settings each name is beside its BLE address. Defaults are Zone 1 and Zone 2. Type up to 24 characters and press the Save next to the name. The name is stored on the device for every browser. Clear the name and save to restore the default. Changing a label never changes relay or sensor assignments.
 5. To override one zone, select **Override duration** below the two Force buttons first. Press **Force ON** or **Force OFF**. The command applies immediately, even during setup or sensor loss. Changing the duration alone does not change an active override. Press the command again to restart it. **Auto** cancels the override. Neither command changes the target. Manual commands from the API have the same effect as panel commands. The latest accepted command wins for that zone.
-6. The panel polls every two seconds. Pump on/off reports the relay output. Neither motor rotation nor water flow is measured. An OFFLINE warning means displayed values are stale. A browser disconnect does not cancel an override.
+6. The visible panel polls every ten seconds and refreshes on return. Automatic mode samples physical outputs every five seconds and refreshes after commands. Pump on/off reports the relay output. Neither motor rotation nor water flow is measured. An OFFLINE warning means displayed values are stale. A browser disconnect does not cancel an override.
 
 ## Stopping the script and using manual control
 
