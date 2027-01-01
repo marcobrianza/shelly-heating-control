@@ -1,4 +1,4 @@
-# Shelly Heating Control v1.1
+# Shelly Heating Control v1.2
 
 Control two heating zones with one Shelly and two Bluetooth Low Energy (BLE) thermometers. Each zone has its own target temperature and timed overrides.
 
@@ -272,3 +272,9 @@ Run `node test.cjs` with Node.js 22 or later. No npm dependencies are required. 
 ## Sharing and troubleshooting
 
 When reporting an issue, include the Shelly model, firmware, the action you took and what appeared on the panel. Remove MAC addresses, local addresses and room names from status snapshots before posting. No credentials or external services are required by the script.
+
+## Watchdog
+
+Open Settings and scroll to Watchdog. Enter a complete HTTP or HTTPS URL. Save sends a first GET when configured and ready, then every 5 minutes by default. Request timeout is in seconds (default 5). Configure missed-ping alerts separately on the receiving service, for example after 15 minutes. Prefer a tiny 204 response. Avoid redirects and large bodies. Plain HTTP exposes the URL in transit. Use a dedicated heartbeat URL without account credentials. After saving, the URL is masked. Clear it and save to disable. The watchdog reports loop activity, not pump rotation or sensor health.
+
+The dashboard is gzip-compressed at build time and decoded in the browser using DecompressionStream. Edit controller.txt and panel.html, then run node build.cjs, node test.cjs, node soak.cjs and node watchdog.cjs.

@@ -8,7 +8,7 @@ HTTPServer:{registerEndpoint:(k,f)=>api[k]=f},Timer:{set:(ms,r,f)=>timer=f},prin
 BLE:{Scanner:{SCAN_RESULT:2,subscribe:f=>scan=f,isRunning:()=>true}},
 BTHome:{parseData:d=>d==='@bat'?[{objID:1,val:10}]:[{objID:1,val:89},{objID:69,val:Number(d.slice(1))},{objID:46,val:58}]}
 })}
-function full(){let h="";for(let i=0;i<13;i++){let r={send(){}};api.heat({query:"p="+i},r);h+=r.body}return h}
+function full(){let h="";for(let i=0;i<100;i++){let r={send(){}};api.heat({query:"p="+i},r);if(r.body.startsWith('<'))break;h+=r.body}return require('zlib').gunzipSync(Buffer.from(h,'base64')).toString()}
 function req(k='status',x={},code=200,headers=[['X-Heating','1']]){
 let r={send(){}};api[k]({method:'POST',headers,body:JSON.stringify(x)},r);assert.equal(r.code,code);return k==='heat'?r.body:JSON.parse(r.body)}
 function step(t){clock+=t;timer();return req().zones}
