@@ -1,18 +1,34 @@
-# Shelly Heating Control v1.3.0
+# Shelly Heating Control v1.4.0
 
 Control two heating zones with one Shelly and two Bluetooth Low Energy (BLE) thermometers. Each zone has its own target temperature and timed overrides.
+
+> [!WARNING]
+> **Unresolved memory failure.** A Pro 3 running the field build of 1.4.0 on firmware 2.3.0-beta1 stopped with `out_of_memory`. Both automatic restart attempts were exhausted and both relay outputs were later found off. Keep independent monitoring and heating protection in place. Do not rely on this build for unattended heating.
+
+## Changes in 1.4.0
+
+- The Bluetooth scanner filters on configured MAC addresses. Identical packets from the same thermometer within three seconds are skipped.
+- Both Auto and timed overrides sample relay state every five seconds. The controller reuses HTTP request settings and response headers.
+- After startup, the external heartbeat waits 90 seconds. The console logs temperatures in hundredths of a degree, reading ages in seconds, the second zone’s demand and the last heartbeat result every 30 seconds.
+
+## Optional Heating Guard
+
+Use [HeatingControl.js](HeatingControl.js) in **script slot 1**. Confirm that slot 1 contains this controller and enable **Run on startup**. Then paste [HeatingGuard.js](HeatingGuard.js) into a separate slot, enable **Run on startup** there and start it. Skip Guard if slot 1 belongs to another script.
+
+Guard checks slot 1 every 30 seconds. It requests a restart only after an out-of-memory error when startup is enabled. It makes at most two attempts at least ten minutes apart. Six continuous hours of observed operation reset the counter. Restarting Guard clears its in-memory history and counter. Guard never reboots the device. Restarting the controller clears timed overrides and can turn off both outputs while it waits for fresh temperatures.
+
+Open `/script/2/health` if Guard is in slot 2. Replace 2 with its actual slot number. The JSON reports sampled memory in bytes and restart attempts. The optional `before` array records the last sampled usage, peak usage, shared free memory and minimum sampled free memory before the latest attempt. The `last` field uses seconds since device boot. A start request alone does not confirm recovery. Check both readings and relay states.
 
 ![Two zones showing temperature, humidity, battery level and timed controls](panel.jpg)
 
 *Example readings. Living room is waiting for the temperature delay in Auto. Bedroom is running a timed Force ON.*
 
-## New in 1.3.0
+## Pump controls
 
 In **Auto**, click **Pump OFF** to start a pump now or **Pump ON** to stop it. The zone stays in Auto. For example, you can start heating during the ten-minute countdown. The controller reads the new relay state within five seconds and applies the usual temperature thresholds and delays. Use **Force ON** or **Force OFF** to hold a state for a fixed time.
 
 The button needs a valid local or backup reading and is disabled during an override. The browser sends a single native `Switch.Set` request for the selected relay and refreshes the panel after the controller has sampled the output. If a command is unconfirmed, check the actual output before trying again.
 
-**Known issue.** A Pro 3 running firmware 2.2.2 stopped the previous script with `out_of_memory`. This release adds the pump controls. The cause of the crash remains under investigation. Monitor script status independently.
 
 ## Why heating control runs locally
 
@@ -70,7 +86,7 @@ Each zone resumes using its own sensor when fresh readings return. This provides
 > [!WARNING]
 > This custom software is provided as is, without warranty. It does not guarantee uninterrupted heating, a safe room temperature or any limit on energy use or cost. A failed sensor, a stuck relay or an unsuitable fallback schedule can leave heating on for extended periods or allow a room to freeze. Keep independent equipment protections in place, test failure scenarios and monitor actual energy use before leaving the installation unattended.
 
-**Hardware tested** · [Shelly Pro 3](https://www.shelly.com/it/products/shelly-pro-3) running firmware 2.2.2-beta1. The installed version used two Shelly BLU H&T Display ZB thermometers over BLE. This distribution starts with blank sensor addresses. Other models, including Pro 2, are unverified. They need two switch outputs, BLE scanning, native BTHome decoding, Script.storage and HTTPServer.
+**Hardware tested** · [Shelly Pro 3](https://www.shelly.com/it/products/shelly-pro-3) running firmware 2.3.0-beta1. The installed version used two Shelly BLU H&T Display ZB thermometers over BLE. This distribution starts with blank sensor addresses. Other models, including Pro 2, are unverified. They need two switch outputs, BLE scanning, native BTHome decoding, Script.storage and HTTPServer.
 
 ## Quick start
 
@@ -283,6 +299,6 @@ When reporting an issue, include the Shelly model, firmware, the action you took
 
 ## Watchdog
 
-Open Settings and scroll to Watchdog. Enter a complete HTTP or HTTPS URL. Save sends a first GET when configured and ready, then every 5 minutes by default. Request timeout is in seconds (default 5). Configure missed-ping alerts separately on the receiving service, for example after 15 minutes. Prefer a tiny 204 response. Avoid redirects and large bodies. Plain HTTP exposes the URL in transit. Use a dedicated heartbeat URL without account credentials. Opening Settings shows the saved URL. Anyone with panel access can read it. The regular status response omits it. Last success (HTTP 2xx) and last failure are tracked separately in RAM, with the browser’s local date and time or device uptime if the clock is unavailable. Restarting the script or changing the URL clears both entries. Clear it and save to disable. The watchdog reports loop activity, not pump rotation or sensor health.
+Open Settings and scroll to Watchdog. Enter a complete HTTP or HTTPS URL. After a restart the first heartbeat is delayed by 90 seconds. Saving the watchdog settings sends a GET when configured and ready, then every 5 minutes by default. Request timeout is in seconds (default 5). Configure missed-ping alerts separately on the receiving service, for example after 15 minutes. Prefer a tiny 204 response. Avoid redirects and large bodies. Plain HTTP exposes the URL in transit. Use a dedicated heartbeat URL without account credentials. Opening Settings shows the saved URL. Anyone with panel access can read it. The regular status response omits it. Last success (HTTP 2xx) and last failure are tracked separately in RAM, with the browser’s local date and time or device uptime if the clock is unavailable. Restarting the script or changing the URL clears both entries. Clear it and save to disable. The watchdog reports loop activity, not pump rotation or sensor health.
 
-The dashboard is gzip-compressed at build time and decoded in the browser using DecompressionStream. Edit controller.txt and panel.html, then run node build.cjs, node test.cjs, node soak.cjs, node watchdog.cjs and node pump.cjs.
+The dashboard is gzip-compressed at build time and decoded in the browser using DecompressionStream. Edit controller.txt and panel.html, then run node build.cjs, node test.cjs, node soak.cjs, node watchdog.cjs, node pump.cjs, node filter.cjs and node guard.cjs.

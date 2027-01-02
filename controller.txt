@@ -1,6 +1,6 @@
-// Shelly Heating Control v1.3.0
+// Shelly Heating Control v1.4.0
 let C={names:["Zone 1","Zone 2"],mac:["",""],target:[180,200],band:2,delay:10,timeout:15,run:60,rest:60};let ready=false,fault="",rev=0,
-retry=0;function sec(){return Math.floor(Shelly.getUptimeMs()/1e3)}function rng(e,t,n){
+retry=0,sc=false,D=["",""],T=[-5,-5];function sec(){return Math.floor(Shelly.getUptimeMs()/1e3)}function rng(e,t,n){
 return typeof e==="number"&&e>=t&&e<=n&&e===Math.floor(e)}function mac(n){if(
 typeof n!=="string"||n.length!==17||n==="00:00:00:00:00:00"||n==="ff:ff:ff:ff:ff:ff")return false;for(let t=0;t<17;t++){let e=n.slice(t,t+1)
 if(t%3===2?e!==":":"0123456789abcdef".indexOf(e)<0)return false}return true}function check(n){if(!n||!n.mac||!n.target)return false;if(
@@ -12,18 +12,18 @@ want:false,busy:false,error:"",next:0}}let Z=[zone(),zone()],boot=sec();let seen
 "heating1");if(!e)return;let t=JSON.parse(e);if(!t.names)t.names=C.names;if(check(t)){C=t;ready=true;for(let e=0;e<2;e++)seen[e
 ]=Script.storage.getItem("seen"+e);return}}catch(e){}fault="Invalid storage. Save both sensors again."}function save(n){
 let e=JSON.stringify(n);Script.storage.setItem("heating1",e);if(Script.storage.getItem("heating1")!==e)return false;for(let t=0;t<2;t++){
-let e=Z[t];if(C.mac[t]!==n.mac[t]){e.rx=-1;e.temp=null;e.humidity=null;e.battery=null;boot=sec()}if(C.target[t]!==n.target[t
+let e=Z[t];if(C.mac[t]!==n.mac[t]){sc=false;retry=0;D[t]="";e.rx=-1;e.temp=null;e.humidity=null;e.battery=null;boot=sec()}if(C.target[t]!==n.target[t
 ]||C.band!==n.band||C.delay!==n.delay)e.since=-1}C=n;ready=true;rev++;fault="";return true}function receive(e,t){if(
 e!==BLE.Scanner.SCAN_RESULT||!ready||!t||!t.addr||!t.service_data)return;let n=t.service_data["fcd2"];if(!n)return;let a=t.addr,o=a===C.mac[0]?0:a===C.mac[1]?1:-1;if(
-o<0){a=a.toLowerCase();o=a===C.mac[0]?0:a===C.mac[1]?1:-1}if(o<0||typeof n!=="string"||n.length<2||(n.charCodeAt(0)&1)!==0)return;try{let r=BTHome.parseData(n);if(
+o<0){a=a.toLowerCase();o=a===C.mac[0]?0:a===C.mac[1]?1:-1}if(o<0||typeof n!=="string"||n.length<2||(n.charCodeAt(0)&1)!==0)return;let now=sec();if(n===D[o]&&now-T[o]<3)return;D[o]=n;T[o]=now;try{let r=BTHome.parseData(n);if(
 !r)return;for(let n=0;n<r.length;n++){let e=r[n],t=Z[o];if(typeof e.val==="number"&&e.val>=0&&e.val<=100){if(e.objID===1){t.battery=e.val;
-t.bt=sec()}if(e.objID===46||e.objID===3){t.humidity=e.val;t.ht=sec()}}if((e.objID===2||e.objID===69
-)&&typeof e.val==="number"&&e.val>=-40&&e.val<=65){Z[o].temp=Math.round(e.val*100);Z[o].rx=sec();if(seen[o]!==a){seen[o]=a;try{
+t.bt=now}if(e.objID===46||e.objID===3){t.humidity=e.val;t.ht=now}}if((e.objID===2||e.objID===69
+)&&typeof e.val==="number"&&e.val>=-40&&e.val<=65){Z[o].temp=Math.round(e.val*100);Z[o].rx=now;if(seen[o]!==a){seen[o]=a;try{
 Script.storage.setItem("seen"+o,a)}catch(e){fault="Sensor confirmation not saved"}}}}}catch(e){}}function done(e,t,n,r){let a=Z[r];
 a.poll=0;a.busy=false;a.error=t===0?"":"Relay command failed";a.next=sec()+(t===0?1:5)}function drive(e,t,n){let r=Z[e];r.want=t;if(r.busy||n<r.next
 )return;if(r.output===t){r.error="";return}r.busy=true;Shelly.call("Switch.Set",{id:e,on:t},done,e)}function control(n,r){let a=Z[n],e=Z[1-n
 ];let t=!ready||!C.mac[n]?-3:seen[n]!==C.mac[n]?-4:a.rx>=0&&a.age<C.timeout*60?n:e.rx>=0&&e.age<C.timeout*60?1-n:r-boot<C.timeout*60?-2:-1;
-if(t!==a.source){a.since=-1;a.source=t;a.phase=r}if(!a.poll||r>=a.poll||a.mode!=="auto"){a.poll=r+5;a.output=Shelly.getComponentStatus(n?"switch:1":"switch:0").output}a.left=0;a.total=0;a.want=a.output;
+if(t!==a.source){a.since=-1;a.source=t;a.phase=r}if(!a.poll||r>=a.poll){a.poll=r+5;a.output=Shelly.getComponentStatus(n?"switch:1":"switch:0").output}a.left=0;a.total=0;a.want=a.output;
 if(a.mode!=="auto"&&r>=a.until){a.mode="auto";a.since=-1}if(a.mode!=="auto"){a.action="Auto resumes in";a.left=a.until-r;a.total=a.duration;
 drive(n,a.mode==="on",r);return}if(t===-3||t===-4){a.action=t===-3?"Setup required":"Waiting for first reading";drive(n,false,r);return}if(
 t===-2){a.action="Waiting for BLE";a.total=C.timeout*60;a.left=a.total-(r-boot);drive(n,false,r);return}if(t===-1){let e=(r-a.phase)%((
@@ -31,7 +31,7 @@ C.run+C.rest)*60);let t=e<C.run*60;a.total=(t?C.run:C.rest)*60;a.left=a.total-(t
 a.action=t?"Switching off in":"Switching on in";drive(n,t,r);return}let o=Z[t].temp-C.target[n]*10;if(a.output?o>=C.band*10:o<=-C.band*10){
 if(a.since<0||a.previous!==a.output){a.since=r;a.previous=a.output}a.action=a.output?"Switching off in":"Switching on in";a.total=C.delay*60
 a.left=a.total-(r-a.since);if(a.left<=0){a.left=0;drive(n,!a.output,r)}}else{a.since=-1;a.action="Automatic control";a.error=""}}
-let W={u:"",m:5,t:5},due=0,pending=false,last=0,history=[0,0,0,0];
+let P={url:"",timeout:5},W={u:"",m:5,t:5},due=boot+90,pending=false,last=0,history=[0,0,0,0];
 function valid(w){
  if(!w||!rng(w.m,1,1440)||!rng(w.t,1,30)||typeof w.u!=="string")return false;
  let u=w.u;if(!u)return true;
@@ -48,12 +48,17 @@ function pinged(r,e){pending=false;last=e||!r?-1:r.code;
 function pulse(n){
  if(!W.u||pending||n<due||!ready||Z[0].busy||Z[1].busy)return;
  due=n+60*W.m;pending=true;
- try{Shelly.call("HTTP.GET",{url:W.u,timeout:W.t},pinged)}catch(e){pinged(null,1)}
+ P.url=W.u;P.timeout=W.t;try{Shelly.call("HTTP.GET",P,pinged)}catch(e){pinged(null,1)}
 }
-function tick(){let n=sec();for(let t=0;t<2;t++){let e=Z[t];e.age=e.rx<0?null:n-e.rx;if(n-e.ht>=C.timeout*60)e.humidity=null;if(
-n-e.bt>=C.timeout*60)e.battery=null}control(0,n);control(1,n);if(n>=retry){retry=n+30;if(!BLE.Scanner.isRunning())BLE.Scanner.start({
-duration_ms:-1,active:false})}pulse(n)}function sendR(e,t,n){e.code=t;e.headers=[["Content-Type","application/json"],["Cache-Control","no-store"]];
-e.body=JSON.stringify(n);e.send()}function status(e,t){sendR(t,200,{cfg:C,rev:rev,ready:ready,fault:fault,ble:BLE.Scanner.isRunning(),
+function tick(){let n=sec();
+for(let t=0;t<2;t++){let e=Z[t];e.age=e.rx<0?null:n-e.rx;if(n-e.ht>=C.timeout*60)e.humidity=null;if(
+n-e.bt>=C.timeout*60)e.battery=null}control(0,n);control(1,n);if(n>=retry){retry=n+30;print("Heat",Z[0].temp,Z[0].age,Z[1].temp,Z[1].age,Z[1].want,last);if(!sc||!BLE.Scanner.isRunning()){
+let m=C.mac,l=m[0]&&m[1]?m:[m[0]||m[1]];
+if(l[0]){if(BLE.Scanner.isRunning())BLE.Scanner.stop();
+sc=!!BLE.Scanner.start({duration_ms:-1,active:false,filters:[{addrs:l}]},receive)}
+}}pulse(n)}let H=[["Content-Type","application/json"],["Cache-Control","no-store"]];
+function sendR(e,t,n){e.code=t;e.headers=H;
+e.body=JSON.stringify(n);e.send()}function status(e,t){sendR(t,200,{cfg:C,rev:rev,ready:ready,fault:fault,ble:sc&&BLE.Scanner.isRunning(),
 zones:Z,watch:[!!W.u,W.m,W.t,last],beats:history})}function change(t,r){let n=false;for(let e=0;e<t.headers.length;e++){if(t.headers[e][0].toLowerCase()==="x-heating"&&t.headers[e][1
 ]==="1")n=true}if(t.method!=="POST"||!n){sendR(r,403,"POST with X-Heating: 1 required");return}try{let n=JSON.parse(t.body);if(
 n&&n.readWatch===true){sendR(r,200,{url:W.u,rev:rev});return}
@@ -86,7 +91,7 @@ try{let b=Script.storage.getItem("wd");if(b){let w=JSON.parse(b);if(valid(w))W=w
 HTTPServer.registerEndpoint("heat",page);
 HTTPServer.registerEndpoint("status",status);
 HTTPServer.registerEndpoint("control",change);
-BLE.Scanner.subscribe(receive);
+
 Timer.set(1000,true,tick);
 tick();
-print("Heating v1.3.0: /script/"+Script.id+"/heat");
+print("Heating v1.4.0: /script/"+Script.id+"/heat");

@@ -5,7 +5,7 @@ vm.runInNewContext(fs.readFileSync(__dirname+'/HeatingControl.js','utf8'),{
 Script:{id:4,storage:{getItem:k=>memory[k]??null,setItem:(k,v)=>{writes++;memory[k]=v}}},
 Shelly:{getUptimeMs:()=>clock*1000,getComponentStatus:k=>(reads++,{output:relays[+k.slice(-1)]}),call:(method,p,cb,i)=>{assert.equal(method,'Switch.Set');assert(p.id===0||p.id===1);relays[p.id]=p.on;cb({},0,'',i)}},
 HTTPServer:{registerEndpoint:(k,f)=>api[k]=f},Timer:{set:(ms,r,f)=>timer=f},print:()=>{},
-BLE:{Scanner:{SCAN_RESULT:2,subscribe:f=>scan=f,isRunning:()=>true}},
+BLE:{Scanner:{SCAN_RESULT:2,start:(opts,f)=>{assert(opts.filters[0].addrs.length);scan=f;return opts},stop:()=>{scan=null},isRunning:()=>!!scan}},
 BTHome:{parseData:d=>d==='@bat'?[{objID:1,val:10}]:[{objID:1,val:89},{objID:69,val:Number(d.slice(1))},{objID:46,val:58}]}
 })}
 function full(){let h="";for(let i=0;i<100;i++){let r={send(){}};api.heat({query:"p="+i},r);if(r.body.startsWith('<'))break;h+=r.body}return require('zlib').gunzipSync(Buffer.from(h,'base64')).toString()}
