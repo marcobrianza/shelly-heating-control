@@ -1,4 +1,4 @@
-// Shelly Heating Control v1.4.0
+// Shelly Heating Control v1.4.1
 let C={names:["Zone 1","Zone 2"],mac:["",""],target:[180,200],band:2,delay:10,timeout:15,run:60,rest:60};let ready=false,fault="",rev=0,
 retry=0,sc=false,D=["",""],T=[-5,-5];function sec(){return Math.floor(Shelly.getUptimeMs()/1e3)}function rng(e,t,n){
 return typeof e==="number"&&e>=t&&e<=n&&e===Math.floor(e)}function mac(n){if(
@@ -31,7 +31,7 @@ C.run+C.rest)*60);let t=e<C.run*60;a.total=(t?C.run:C.rest)*60;a.left=a.total-(t
 a.action=t?"Switching off in":"Switching on in";drive(n,t,r);return}let o=Z[t].temp-C.target[n]*10;if(a.output?o>=C.band*10:o<=-C.band*10){
 if(a.since<0||a.previous!==a.output){a.since=r;a.previous=a.output}a.action=a.output?"Switching off in":"Switching on in";a.total=C.delay*60
 a.left=a.total-(r-a.since);if(a.left<=0){a.left=0;drive(n,!a.output,r)}}else{a.since=-1;a.action="Automatic control";a.error=""}}
-let P={url:"",timeout:5},W={u:"",m:5,t:5},due=boot+90,pending=false,last=0,history=[0,0,0,0];
+let P={method:"HEAD",url:"",timeout:5},W={u:"",m:5,t:5},due=boot+90,pending=false,last=0,history=[0,0,0,0];
 function valid(w){
  if(!w||!rng(w.m,1,1440)||!rng(w.t,1,30)||typeof w.u!=="string")return false;
  let u=w.u;if(!u)return true;
@@ -48,7 +48,7 @@ function pinged(r,e){pending=false;last=e||!r?-1:r.code;
 function pulse(n){
  if(!W.u||pending||n<due||!ready||Z[0].busy||Z[1].busy)return;
  due=n+60*W.m;pending=true;
- P.url=W.u;P.timeout=W.t;try{Shelly.call("HTTP.GET",P,pinged)}catch(e){pinged(null,1)}
+ P.url=W.u;P.timeout=W.t;try{Shelly.call("HTTP.Request",P,pinged)}catch(e){pinged(null,1)}
 }
 function tick(){let n=sec();
 for(let t=0;t<2;t++){let e=Z[t];e.age=e.rx<0?null:n-e.rx;if(n-e.ht>=C.timeout*60)e.humidity=null;if(
@@ -94,4 +94,4 @@ HTTPServer.registerEndpoint("control",change);
 
 Timer.set(1000,true,tick);
 tick();
-print("Heating v1.4.0: /script/"+Script.id+"/heat");
+print("Heating v1.4.1: /script/"+Script.id+"/heat");

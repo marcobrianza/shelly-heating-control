@@ -1,9 +1,14 @@
-# Shelly Heating Control v1.4.0
+# Shelly Heating Control v1.4.1
 
 Control two heating zones with one Shelly and two Bluetooth Low Energy (BLE) thermometers. Each zone has its own target temperature and timed overrides.
 
 > [!WARNING]
-> **Unresolved memory failure.** A Pro 3 running the field build of 1.4.0 on firmware 2.3.0-beta1 stopped with `out_of_memory`. Both automatic restart attempts were exhausted and both relay outputs were later found off. Keep independent monitoring and heating protection in place. Do not rely on this build for unattended heating.
+> **Unresolved memory failure.** A Pro 3 running the field build of 1.4.0 on firmware 2.3.0-beta1 stopped with `out_of_memory`. Both automatic restart attempts were exhausted and both relay outputs were later found off. Version 1.4.1 removes one possible trigger and keeps retrying after a crash. The cause is not confirmed and 1.4.1 has not been tested on a device. Keep independent monitoring and heating protection in place. Do not rely on this build for unattended heating.
+
+## Changes in 1.4.1
+
+- The watchdog sends `HEAD` instead of `GET`, so a large reply or error page no longer enters script memory. The receiving service must accept `HEAD`.
+- Heating Guard no longer stops after two restart attempts. It keeps retrying with increasing pauses.
 
 ## Changes in 1.4.0
 
@@ -15,7 +20,7 @@ Control two heating zones with one Shelly and two Bluetooth Low Energy (BLE) the
 
 Use [HeatingControl.js](HeatingControl.js) in **script slot 1**. Confirm that slot 1 contains this controller and enable **Run on startup**. Then paste [HeatingGuard.js](HeatingGuard.js) into a separate slot, enable **Run on startup** there and start it. Skip Guard if slot 1 belongs to another script.
 
-Guard checks slot 1 every 30 seconds. It requests a restart only after an out-of-memory error when startup is enabled. It makes at most two attempts at least ten minutes apart. Six continuous hours of observed operation reset the counter. Restarting Guard clears its in-memory history and counter. Guard never reboots the device. Restarting the controller clears timed overrides and can turn off both outputs while it waits for fresh temperatures.
+Guard checks slot 1 every 30 seconds. It requests a restart only after an out-of-memory error when startup is enabled. There is no limit on attempts. After each one it waits at least 10, 20, 40 and then 60 minutes before the next. If the controller ran longer than that pause before failing again, the restart comes at the next check. Six continuous hours of observed operation reset the pauses. To keep a crashed controller stopped, disable its **Run on startup**. Restarting Guard clears its in-memory history and counter. Guard never reboots the device. Restarting the controller clears timed overrides and can turn off both outputs while it waits for fresh temperatures.
 
 Open `/script/2/health` if Guard is in slot 2. Replace 2 with its actual slot number. The JSON reports sampled memory in bytes and restart attempts. The optional `before` array records the last sampled usage, peak usage, shared free memory and minimum sampled free memory before the latest attempt. The `last` field uses seconds since device boot. A start request alone does not confirm recovery. Check both readings and relay states.
 
@@ -299,6 +304,6 @@ When reporting an issue, include the Shelly model, firmware, the action you took
 
 ## Watchdog
 
-Open Settings and scroll to Watchdog. Enter a complete HTTP or HTTPS URL. After a restart the first heartbeat is delayed by 90 seconds. Saving the watchdog settings sends a GET when configured and ready, then every 5 minutes by default. Request timeout is in seconds (default 5). Configure missed-ping alerts separately on the receiving service, for example after 15 minutes. Prefer a tiny 204 response. Avoid redirects and large bodies. Plain HTTP exposes the URL in transit. Use a dedicated heartbeat URL without account credentials. Opening Settings shows the saved URL. Anyone with panel access can read it. The regular status response omits it. Last success (HTTP 2xx) and last failure are tracked separately in RAM, with the browser’s local date and time or device uptime if the clock is unavailable. Restarting the script or changing the URL clears both entries. Clear it and save to disable. The watchdog reports loop activity, not pump rotation or sensor health.
+Open Settings and scroll to Watchdog. Enter a complete HTTP or HTTPS URL. After a restart the first heartbeat is delayed by 90 seconds. Saving the watchdog settings sends a HEAD request when configured and ready, then every 5 minutes by default. Request timeout is in seconds (default 5). Configure missed-ping alerts separately on the receiving service, for example after 15 minutes. The service must accept HEAD requests. If it replies 405, Last failure shows HTTP 405 and the ping may not be counted. Prefer a 204 response and avoid redirects. Plain HTTP exposes the URL in transit. Use a dedicated heartbeat URL without account credentials. Opening Settings shows the saved URL. Anyone with panel access can read it. The regular status response omits it. Last success (HTTP 2xx) and last failure are tracked separately in RAM, with the browser’s local date and time or device uptime if the clock is unavailable. Restarting the script or changing the URL clears both entries. Clear it and save to disable. The watchdog reports loop activity, not pump rotation or sensor health.
 
 The dashboard is gzip-compressed at build time and decoded in the browser using DecompressionStream. Edit controller.txt and panel.html, then run node build.cjs, node test.cjs, node soak.cjs, node watchdog.cjs, node pump.cjs, node filter.cjs and node guard.cjs.

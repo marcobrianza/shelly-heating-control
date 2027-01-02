@@ -3,7 +3,7 @@ let calls=[],finish,fail=false;let memory={},relays=[false,false,true],clock=0,a
 function start(){
 vm.runInNewContext(fs.readFileSync(__dirname+'/HeatingControl.js','utf8'),{
 Script:{id:4,storage:{getItem:k=>memory[k]??null,setItem:(k,v)=>{writes++;memory[k]=v}}},
-Shelly:{getUptimeMs:()=>clock*1000,getComponentStatus:k=>k==='sys'?{unixtime:1700000000+clock}:({output:relays[+k.slice(-1)]}),call:(method,p,cb,i)=>{if(method==='HTTP.GET'){calls.push(p);finish=cb;if(fail)throw Error('offline');return}assert.equal(method,'Switch.Set');assert(p.id===0||p.id===1);relays[p.id]=p.on;cb({},0,'',i)}},
+Shelly:{getUptimeMs:()=>clock*1000,getComponentStatus:k=>k==='sys'?{unixtime:1700000000+clock}:({output:relays[+k.slice(-1)]}),call:(method,p,cb,i)=>{if(method==='HTTP.Request'){assert.equal(p.method,'HEAD');calls.push(p);finish=cb;if(fail)throw Error('offline');return}assert.equal(method,'Switch.Set');assert(p.id===0||p.id===1);relays[p.id]=p.on;cb({},0,'',i)}},
 HTTPServer:{registerEndpoint:(k,f)=>api[k]=f},Timer:{set:(ms,r,f)=>timer=f},print:()=>{},
 BLE:{Scanner:{SCAN_RESULT:2,start:(opts,f)=>{assert(opts.filters[0].addrs.length);scan=f;return opts},stop:()=>{scan=null},isRunning:()=>!!scan}},
 BTHome:{parseData:d=>d==='@bat'?[{objID:1,val:10}]:[{objID:1,val:89},{objID:69,val:Number(d.slice(1))},{objID:46,val:58}]}
